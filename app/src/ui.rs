@@ -29,7 +29,7 @@ pub fn run(core: Arc<Core>, start_hidden: bool, load_error: Option<String>, open
             let tray = build_tray(&cc.egui_ctx);
             let draft = open_settings.then(|| draft_from_live(&core));
             let view = if open_settings { View::Settings } else { View::Status };
-            Ok(Box::new(App { core, tray, load_error, quitting: false, view, draft, logo: None }))
+            Ok(Box::new(App { core, tray, load_error, quitting: false, view, draft, logo: None, hide_at_start: start_hidden }))
         }),
     )
     .map_err(|e| e.to_string())
@@ -45,6 +45,9 @@ struct App {
     draft: Option<Draft>,
     /// The icon drawn large for the About page (made on first view).
     logo: Option<egui::TextureHandle>,
+    /// eframe shows every window after its first painted frame, so a hidden
+    /// start hides it again on that frame.
+    hide_at_start: bool,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -316,6 +319,9 @@ const LINKS: [(&str, &str, &str); 4] = [
 impl eframe::App for App {
     fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = &root.ctx().clone();
+        if std::mem::take(&mut self.hide_at_start) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
