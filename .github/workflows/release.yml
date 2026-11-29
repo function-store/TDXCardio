@@ -29,8 +29,45 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
-      - name: Build universal TDXCardio.app
-        run: bash packaging/macos/make_app.sh
+
+      # The Developer ID certificate goes in a keychain of this run's own, which is
+      # gone with the runner. Secrets (Settings > Secrets and variables > Actions):
+      #   MACOS_CERTIFICATES_P12       base64 of a .p12 with "Developer ID Application" and its key
+      #   MACOS_CERTIFICATES_PASSWORD  the password that .p12 was exported with
+      #   NOTARY_APPLE_ID              the Apple ID of the developer account
+      #   NOTARY_PASSWORD              an app-specific password of that Apple ID
+      #   NOTARY_TEAM_ID               the ten-character team id
+      # A published release fails without them; a run by hand goes on unsigned.
+      - name: Signing certificate
+        id: certificate
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATES_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATES_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$P12" ]; then
+            if [ "${{ github.event_name }}" = "release" ]; then
+              echo "::error::A release is signed and notarized: the secret MACOS_CERTIFICATES_P12 is not set"
+              exit 1
+            fi
+            echo "::warning::No MACOS_CERTIFICATES_P12: this run's macOS app is ad-hoc signed and not notarized"
+            exit 0
+          fi
+          bash packaging/macos/import_certificate.sh
+
+      - name: Build universal TDXCardio.app (signed and notarized when the certificate is there)
+        env:
+          SIGN_APPLICATION: ${{ steps.certificate.outputs.identity }}
+          NOTARY_APPLE_ID: ${{ steps.certificate.outputs.identity && secrets.NOTARY_APPLE_ID || '' }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+          NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "release" ] && [ -z "$NOTARY_APPLE_ID" ]; then
+            echo "::error::A release is notarized: the secrets NOTARY_APPLE_ID, NOTARY_PASSWORD and NOTARY_TEAM_ID are not set"
+            exit 1
+          fi
+          bash packaging/macos/make_app.sh
       - name: Attach to release
         run: gh release upload "$TAG" dist/TDXCardio-macos.zip --clobber
 
