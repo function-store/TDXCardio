@@ -50,11 +50,10 @@ The tray's **Quit** stops watching and leaves TouchDesigner running.
 
 - **Windows**: the exe is not code-signed yet, so SmartScreen may warn. Click
   **More info**, then **Run anyway**.
-- **macOS**: the app is not notarized yet. Unzip it, move it to Applications,
-  then right-click it and choose **Open** (once). If macOS says it is damaged,
-  run `xattr -dr com.apple.quarantine /Applications/TDXCardio.app`. Screenshots
-  need **Screen Recording** permission, and **Keep focus** needs permission to
-  control System Events; macOS asks the first time each is used.
+- **macOS**: the app is signed and notarized. Unzip it, move it to
+  Applications and open it with a double-click. Screenshots need **Screen
+  Recording** permission, and **Keep focus** needs permission to control
+  System Events; macOS asks the first time each is used.
 
 ## The TD side
 
